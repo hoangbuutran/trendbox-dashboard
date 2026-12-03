@@ -270,7 +270,8 @@ function render(){
     r.spot&&r.size_fixed?`<span class="chip">${r.max_positions} coin × ${Math.round(r.size_fixed*100)}% vốn</span>`:"",
     r.nghi_btc?`<span class="chip">Nghỉ khi ${r.nghi_btc==="flip_tuan"?"BTC đóng ngày dưới flip tuần":"box ngày BTC cam"}</span>`:"",
     r.trail_low_weeks?`<span class="chip">Có lời → dời cắt lỗ lên đáy ${r.trail_low_weeks} nến tuần</span>`:"",
-    run&&run.so_loi>0?`<span class="chip warn">⚠️ ${run.so_loi} lỗi lần quét cuối</span>`:""].join("");
+    run&&run.so_loi>0?`<span class="chip warn">⚠️ ${run.so_loi} lỗi lần quét cuối</span>`:"",
+    b.okx?`<span class="chip ok">${b.okx.demo?"OKX demo":"OKX thật"}${b.okx.tai_khoan?` · ${b.okx.tai_khoan.usdt.toLocaleString("en-US",{maximumFractionDigits:0})} USDT`:""}</span>`:""].join("");
   const open=T.filter(t=>t.status==="đã khớp"), wait=T.filter(t=>t.status==="chờ khớp"), cl=T.filter(t=>CLOSED.includes(t.status)&&t.fill_time);
   const real=cl.reduce((s,t)=>s+(t.usd||0),0), unr=open.reduce((s,t)=>s+(t.usd||0),0), win=cl.filter(t=>t.pnl>0).length;
   const avg=cl.length?cl.reduce((s,t)=>s+t.pnl,0)/cl.length:null;
@@ -295,6 +296,8 @@ function render(){
   drawLine("cEq",eq);drawBar("cBar",days);drawSpark("cSpark",eq);
   const act=T.filter(t=>ACTIVE.includes(t.status)), w=(b.watch||[]).filter(x=>!r.spot||x.side>0);
   const tabs=[["open","Đang chạy",act.length],["closed","Đã đóng",cl.length],["stats","Theo ngày / tháng"],["runs","Lịch sử quét",b.runs.length],["watch","Sắp đảo chiều",w.length]];
+  if(b.okx)tabs.splice(2,0,["okx",b.okx.demo?"OKX demo":"OKX",b.okx.lenh.filter(x=>x.trang_thai==="cho"||x.trang_thai==="giu").length]);
+  if(TAB==="okx"&&!b.okx)TAB="open";
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;SHOW=20;render()});
   panel(act,cl,w);
@@ -321,6 +324,8 @@ function panel(act,cl,w){
       ["Lời/lỗ",t=>`<span class="pnl ${cls(t.pnl)}">${pct(t.pnl)}</span>`],["$",t=>`<span class="${cls(t.usd)}">${usd(t.usd)}</span>`],["Lời max",t=>pct(t.max_lai)],
       ["Lý do",t=>esc(t.exit_reason),"l"],["Khớp",t=>vn(t.fill_time)],["Đóng",t=>vn(t.exit_time)]],rows,true)
       +(n>SHOW?`<button class="more" id="more">Xem thêm (còn ${n-SHOW} lệnh)</button>`:"");
+  }else if(TAB==="okx"){
+    h=okxPanel(b,mq);
   }else if(TAB==="stats"){
     const aggT=rows=>table([["Kỳ",x=>x.k,"l"],["Lệnh",x=>x.n],["Thắng",x=>`${Math.round(x.win/x.n*100)}%`],
       ["TB/lệnh",x=>`<span class="${cls(x.avg)}">${pct(x.avg,2)}</span>`],["$",x=>`<span class="pnl ${cls(x.usd)}">${usd(x.usd)}</span>`]],rows);
@@ -338,8 +343,44 @@ function panel(act,cl,w){
       ["Thị trường",x=>x.allowed?'<span class="up">cho</span>':'<span class="muted">chưa cho</span>']],rows,true);
   }
   $("panel").innerHTML=h;bindTools();
+  if(TAB==="okx")drawBal("cBal",(b.okx.so_du||[]));
   const m=$("more");if(m)m.onclick=()=>{SHOW+=30;panel(...LAST)};
 }
+/* ---------- OKX (lệnh thật trên sàn) ---------- */
+const OKX_ST={cho:["wait","chờ khớp"],giu:["hold","đang giữ"],xong:["","đã đóng"],huy:["","đã huỷ"]};
+function okxStat(x){const m=OKX_ST[x.trang_thai]||["",x.trang_thai];const k=x.trang_thai==="xong"?(x.lai>0?"win":x.lai<0?"loss":""):m[0];
+  return `<span class="st ${k}"><i></i>${esc(m[1])}</span>`}
+function okxPanel(b,mq){
+  const o=b.okx, L=o.lenh||[], tk=o.tai_khoan, paper=Object.fromEntries(b.trades.map(t=>[t.key,t]));
+  const hold=L.filter(x=>x.trang_thai==="giu"), wait=L.filter(x=>x.trang_thai==="cho"), done=L.filter(x=>x.trang_thai==="xong");
+  const real=done.reduce((s,x)=>s+(x.usd||0),0), unr=hold.reduce((s,x)=>s+(x.usd||0),0), win=done.filter(x=>x.lai>0).length;
+  const tile=(l,v,m,k)=>`<div class="card tile"><div class="lbl">${l}</div><div class="val ${k||""}">${v}</div><div class="meta">${m||"&nbsp;"}</div></div>`;
+  const head=`<div class="sub">${o.demo?"Tài khoản DEMO":"Tài khoản THẬT"} OKX · ${o.market==="spot"?"spot, chỉ mua":"perp, đòn bẩy 1x isolated"} · ${o.usdt_per_order||"?"} USDT/lệnh, tối đa ${o.max_open||"?"} lệnh ·
+    chỉ lệnh giấy báo sau ${vn(o.start)||"lúc bật"} · số dư USDT dùng chung 2 bot (không tính BTC/ETH/OKB tặng sẵn) · $ chưa trừ phí</div>
+    <div class="tiles" style="margin:10px 0">${[
+    tile("Số dư USDT",tk?tk.usdt.toLocaleString("en-US",{maximumFractionDigits:2}):"–",tk?`trống ${tk.usdt_free.toLocaleString("en-US",{maximumFractionDigits:0})} · ${vn(tk.luc)}`:"chưa chạy"),
+    tile("Đã chốt trên sàn",usd(real),`${done.length} lệnh · thắng ${done.length?Math.round(win/done.length*100):0}%`,cls(real)),
+    tile("Đang treo",usd(unr),`${hold.length} đang giữ`,cls(unr)),
+    tile("Chờ khớp",wait.length,`${L.filter(x=>x.trang_thai==="huy").length} đã huỷ`)].join("")}</div>
+    ${(o.so_du||[]).length>1?'<div class="chartbox" style="height:160px;margin-bottom:12px"><canvas id="cBal" role="img" aria-label="Số dư USDT"></canvas></div>':""}`;
+  const rows=L.filter(mq).sort((a,b)=>(({giu:0,cho:1,xong:2,huy:3})[a.trang_thai]-({giu:0,cho:1,xong:2,huy:3})[b.trang_thai])
+    ||String(b.khop_luc||b.dat_luc).localeCompare(String(a.khop_luc||a.dat_luc))).slice(0,SHOW);
+  const lech=x=>{const p=paper[x.key];if(!p||!p.fill_price||!x.gia_khop)return "";const d=x.side*(x.gia_khop/p.fill_price-1);
+    return `<span class="${cls(-d)}">${pct(d,2)}</span>`};
+  const tbl=table([["Coin",x=>`<span class="coin">${sym(x.sym)}</span>${side(x.side)}`,"l"],["Trạng thái",okxStat,"l"],["Giá đặt",x=>px(x.px)],
+    ["Giá khớp",x=>px(x.gia_khop)],["Lệch giấy",lech],["Giá hiện / đóng",x=>px(x.trang_thai==="xong"?x.gia_dong:x.gia_hien)],
+    ["Lời/lỗ",x=>x.lai==null?"":`<span class="pnl ${cls(x.lai)}">${pct(x.lai)}</span>`],["$",x=>`<span class="${cls(x.usd)}">${usd(x.usd)}</span>`],
+    ["Cắt lỗ / chốt",x=>x.sl?px(x.sl)+(x.tp?" / "+px(x.tp):""):""],["Lý do đóng",x=>esc(x.ly_do||""),"l"],
+    ["Đặt",x=>vn(x.dat_luc)],["Khớp",x=>vn(x.khop_luc)],["Đóng",x=>vn(x.dong_luc)]],rows,true)
+    +(L.length>SHOW?`<button class="more" id="more">Xem thêm (còn ${L.length-SHOW} lệnh)</button>`:"");
+  const log=(o.nhat_ky||[]).filter(mq).slice(0,40);
+  const lg=log.length?`<div class="sub" style="margin-top:16px">Nhật ký đặt lệnh (mới nhất trước)</div>`+table([["Lúc",x=>vn(x.luc),"l"],["Coin",x=>sym(x.sym),"l"],["Việc",x=>esc(x.viec||""),"l"],["Chi tiết",x=>esc(x.ghi_chu||""),"l"]],log):"";
+  return tools(false)+head+(L.length?tbl:'<div class="empty">Chưa có lệnh nào trên sàn – bot đặt khi có lệnh giấy mới</div>')+lg;
+}
+function drawBal(id,pts){charts[id]?.destroy();const el=$(id);if(!el||pts.length<2)return;const o=baseOpts();
+  o.scales.y.ticks.callback=v=>v.toLocaleString("en-US");o.plugins.tooltip.callbacks={label:i=>`${(+i.raw).toLocaleString("en-US",{maximumFractionDigits:2})} USDT`};
+  charts[id]=new Chart(el,{type:"line",data:{labels:pts.map(p=>vn(p.luc)),datasets:[{data:pts.map(p=>p.usdt),borderColor:css("--accent"),borderWidth:2,
+    pointRadius:0,pointHoverRadius:4,tension:.2,fill:false}]},options:o})}
 /* ---------- charts ---------- */
 function baseOpts(){const ink2=css("--ink-2");return{responsive:true,maintainAspectRatio:false,animation:false,
   interaction:{mode:"index",intersect:false},
@@ -374,7 +415,10 @@ function openTrade(key){
     info("Cắt lỗ",t.sl>0?px(t.sl)+(t.sl_doi?` (đã dời lên ${esc(t.sl_doi.cach)})`:""):"không"),info("Mục tiêu",px(t.target)),
     info("Khối lượng",t.size?`${(t.size*100).toFixed(1)}% vốn`:""),info("Hạng volume",t.rank?`#${t.rank}`:""),info("Số box ngược",t.run??""),
     info("Khớp lúc",vn(t.fill_time)),info("Đóng lúc",vn(t.exit_time)),info("Thời gian giữ",held),
-    info("Lý do đóng",esc(t.exit_reason||t.ly_do_het||"")),info("Lọc (theo dõi ngầm)",esc(t.bo_loc||"")),info("Hạn khớp",vn(t.han_khop))].join("")}</div>`;
+    info("Lý do đóng",esc(t.exit_reason||t.ly_do_het||"")),info("Lọc (theo dõi ngầm)",esc(t.bo_loc||"")),info("Hạn khớp",vn(t.han_khop)),
+    ...(()=>{const x=(b.okx?.lenh||[]).find(y=>y.key===t.key);if(!x)return b.okx&&t.real?[info("Trên OKX","chưa đặt (lệnh trước lúc bật / bị bỏ)")]:[];
+      return [info("Trên OKX",okxStat(x)),info("OKX giá khớp",px(x.gia_khop)),info("OKX lời/lỗ",x.lai==null?"":`<span class="${cls(x.lai)}">${pct(x.lai,2)} ${usd(x.usd)}</span>`),
+        info("OKX lý do đóng",esc(x.ly_do||""))]})()].join("")}</div>`;
   const shots=!imgs.length?`<div class="empty">Không có ảnh chart cho lệnh này${t.real?"":" (bot không vẽ chart cho lệnh theo dõi ngầm)"}.</div>`:
     `<div class="sub" style="margin:0 0 6px">Chart bot đã vẽ – chọn thời điểm · bấm ảnh để mở to</div><div class="times" id="times">${imgs.map((m,i)=>`<button data-i="${i}">${vn(m.t)}${i===imgs.length-1?(ACTIVE.includes(t.status)?" · mới nhất":" · cuối"):""}</button>`).join("")}</div>
      <a id="shotA" target="_blank" rel="noopener"><img class="shot" id="shot" alt="chart ${sym(t.sym)}"></a>`;
