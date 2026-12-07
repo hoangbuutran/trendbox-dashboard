@@ -331,7 +331,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;SHOW=20;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot tự chốt khi RSI 1h ≥ 65 hoặc giữ đủ 48 giờ. Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot 1h tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), box ngày đóng ngược chiều lệnh, hoặc giữ đủ 48 giờ. Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
