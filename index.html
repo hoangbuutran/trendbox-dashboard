@@ -120,6 +120,11 @@ td:first-child,th:first-child,td.l,th.l{text-align:left}
 tbody tr:last-child td{border-bottom:0}
 tr[data-key]{cursor:pointer}
 tr[data-key]:hover td{background:var(--hover)}
+.pager{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px 0 0;font-size:12.5px;color:var(--ink-2)}
+.pager button{min-width:32px;height:30px;border:1px solid var(--ring);background:var(--surface-2);border-radius:8px;cursor:pointer;color:var(--ink)}
+.pager button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager .gap{padding:0 2px}.pager span:last-child{margin-left:8px}
 .more{display:block;margin:12px auto 0;border:1px solid var(--ring);background:var(--surface-2);border-radius:9px;padding:7px 16px;cursor:pointer;color:var(--ink-2)}
 .two{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .note{border-radius:12px;padding:12px 14px;margin-bottom:12px}
@@ -213,7 +218,7 @@ footer{font-size:12px;color:var(--ink-2);margin-top:18px;line-height:1.6}
 /* Trang chỉ hiển thị lệnh THẬT trên sàn (Binance / OKX, mode demo). Dữ liệu: data.bin (mã hoá) do VPS ghi mỗi lượt quét.
    b.okx.lenh = sổ lệnh bot trên sàn (giá khớp / đóng sàn trả về) · b.okx.san = ảnh chụp đọc thẳng từ sàn (đối chiếu)
    b.trades   = lệnh giấy, chỉ dùng để lấy ẢNH CHART theo cùng key */
-let DATA=null, BOTS=[], BOT=0, TAB="closed", Q="", WL="all", SHOW=20, charts={};
+let DATA=null, BOTS=[], BOT=0, TAB="closed", Q="", WL="all", PG=1, PSZ=25, charts={};
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const toD=t=>new Date(String(t).replace(" ","T"));
@@ -331,7 +336,7 @@ function render(){
   const tabs=[["closed","Lệnh đã đóng",done.length],["stats","Theo ngày / tháng"],["doi","Đối chiếu sàn",bad||null],["log","Nhật ký sàn",sanLog(o).length],["runs","Lịch sử quét",b.runs.length]];
   if(!tabs.some(t=>t[0]===TAB))TAB="closed";
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;SHOW=20;panel()});
+  document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;PG=1;panel()});
   panel();
   $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot 1h tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35) hoặc giữ đủ 48 giờ. Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
@@ -346,6 +351,13 @@ function orderCard(x,C){
 }
 const mkt=t=>{t=String(t||"");const m=t.match(/^(\S+):\s*(.*?)(?:\s*→\s*(.*))?$/);return m?(m[3]?`${m[2]} → ${m[3]}`:m[2]):t};
 const boVi=j=>{try{const d=JSON.parse(j||"{}");return Object.entries(d).slice(0,4).map(([k,v])=>`${k} ${v}`).join(" · ")}catch(_){return ""}};
+/* phân trang: PSZ dòng / trang, nút ‹ 1 … 4 5 6 … 20 › */
+function pager(all){const n=all.length,np=Math.max(1,Math.ceil(n/PSZ));if(PG>np)PG=np;
+  const rows=all.slice((PG-1)*PSZ,PG*PSZ);if(np<=1)return {rows,html:n?`<div class="pager"><span>${n} dòng</span></div>`:""};
+  const btn=(p,l,dis,on)=>`<button data-p="${p}" ${dis?"disabled":""} class="${on?"on":""}">${l}</button>`;
+  const set=new Set([1,np,PG-1,PG,PG+1].filter(p=>p>=1&&p<=np));let last=0,b="";
+  for(const p of [...set].sort((a,c)=>a-c)){if(p-last>1)b+=`<span class="gap">…</span>`;b+=btn(p,p,false,p===PG);last=p}
+  return {rows,html:`<div class="pager">${btn(PG-1,"‹",PG===1)}${b}${btn(PG+1,"›",PG===np)}<span>${(PG-1)*PSZ+1}–${Math.min(PG*PSZ,n)} / ${n}</span></div>`}}
 const sanLog=o=>(o.nhat_ky||[]).filter(x=>!o.start||String(x.luc)>=String(o.start));
 function tools(withWL){
   return `<div class="tools"><input class="search" id="q" placeholder="Tìm coin…" value="${esc(Q)}" autocomplete="off">${withWL?`<div class="seg sm" id="wl">
@@ -357,17 +369,17 @@ function panel(){
   let h="";
   if(TAB==="closed"){
     let rows=[...done].filter(mq).filter(x=>WL==="all"||(WL==="win"?x.lai>0:x.lai<=0)).sort((a,b)=>String(b.dong_luc).localeCompare(String(a.dong_luc)));
-    const n=rows.length;rows=rows.slice(0,SHOW);
+    const pg=pager(rows);rows=pg.rows;
     h=tools(true)+table([["Lệnh",x=>`<b>${sym(x.sym)}</b> ${side(x.side)}`,"l"],["Kết quả",x=>state(x,C)[1],"l"],["Entry",x=>px(x.gia_khop)],
       ["Exit",x=>px(x.gia_dong)],["SL",x=>px(x.sl)],["Đóng vì",x=>esc(why(x.ly_do)),"l"],["Vốn",x=>`$${num(x.usdt,0)}`],
       ["Giữ",x=>dur(holdH(x))],["Đóng lúc",x=>vn(x.dong_luc)]],rows,true,true)
-      +(n>SHOW?`<button class="more" id="more">Xem thêm (còn ${n-SHOW} lệnh)</button>`:"");
+      +pg.html;
   }else if(TAB==="stats"){
     const ds=done.filter(x=>x.dong_luc).map(x=>({pnl:x.lai,usd:x.usd,d:vnDay(x.dong_luc)}));
     const aggT=rows=>table([["Kỳ",x=>x.k,"l"],["Lệnh",x=>x.n],["Lời",x=>`${Math.round(x.win/x.n*100)}%`],
       ["TB/lệnh",x=>`<span class="${cls(x.avg)}">${pct(x.avg,2)}</span>`],["$",x=>`<b class="${cls(x.usd)}">${usd(x.usd)}</b>`]],rows);
     h=`${(o.so_du||[]).length>1?'<div class="sub">Số dư USDT tài khoản (sàn trả về mỗi lượt quét)</div><div class="chartbox" style="height:160px;margin-bottom:14px"><canvas id="cBal" role="img" aria-label="Số dư USDT"></canvas></div>':""}
-      <div class="two"><div><div class="sub">Theo ngày</div>${aggT(agg(ds,t=>t.d).slice(0,62))}</div><div><div class="sub">Theo tháng</div>${aggT(agg(ds,t=>t.d.slice(0,7)))}</div></div>`;
+      <div class="two"><div><div class="sub">Theo ngày</div>${(pgd=>aggT(pgd.rows)+pgd.html)(pager(agg(ds,t=>t.d)))}</div><div><div class="sub">Theo tháng</div>${aggT(agg(ds,t=>t.d.slice(0,7)))}</div></div>`;
   }else if(TAB==="doi"){
     const s=o.san;
     if(!s)h='<div class="empty">Chưa có ảnh chụp sàn – lượt quét tới sẽ đọc</div>';
@@ -387,22 +399,22 @@ function panel(){
       +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${sideBS(x)}`,"l"],["Loại",x=>esc(x.loai||""),"l"],["Giá kích hoạt",x=>px(x.kich)],["Khối lượng",x=>num(x.qty)],["Mã lệnh",x=>esc(x.id),"l"]],s.bao_ve||[]);
     }
   }else if(TAB==="log"){
-    let rows=sanLog(o).filter(mq);const n=rows.length;rows=rows.slice(0,SHOW*2);
+    const pg=pager(sanLog(o).filter(mq));const rows=pg.rows;
     h=tools(false)+`<div class="sub">Mọi việc bot làm trên sàn · mới nhất trước</div>`
       +table([["Lúc",x=>vn(x.luc),"l"],["Coin",x=>sym(x.sym),"l"],["Chi tiết",x=>esc(x.ghi_chu||""),"l"]],rows)
-      +(n>SHOW*2?`<button class="more" id="more">Xem thêm (còn ${n-SHOW*2})</button>`:"");
+      +pg.html;
   }else{
-    let rows=[...b.runs].reverse();const n=rows.length;rows=rows.slice(0,SHOW);
+    const pg=pager([...b.runs].reverse());const rows=pg.rows;
     h=`<div class="sub">${isTuan(b)?"Quét mỗi 4 giờ (:45)":"Quét mỗi giờ (:01)"} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau · tín hiệu = coin đổi box lượt đó, bỏ = lý do không vào</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],
       ["Thị trường",x=>esc(mkt(x.thi_truong)),"l"],["Tín hiệu",x=>x.tin_hieu??""],["Vào",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
       ["Chờ khớp",x=>x.dang_cho??""],["Bỏ vì",x=>esc(boVi(x.ly_do_bo)),"l"],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows,true)
-      +(n>SHOW?`<button class="more" id="more">Xem thêm (còn ${n-SHOW} lượt)</button>`:"");
+      +pg.html;
   }
   $("panel").innerHTML=h;
-  const qi=$("q");if(qi)qi.oninput=()=>{Q=qi.value;SHOW=20;const p=qi.selectionStart;panel();const n=$("q");n.focus();n.setSelectionRange(p,p)};
-  document.querySelectorAll("#wl button").forEach(e=>e.onclick=()=>{WL=e.dataset.w;SHOW=20;panel()});
+  const qi=$("q");if(qi)qi.oninput=()=>{Q=qi.value;PG=1;const p=qi.selectionStart;panel();const n=$("q");n.focus();n.setSelectionRange(p,p)};
+  document.querySelectorAll("#wl button").forEach(e=>e.onclick=()=>{WL=e.dataset.w;PG=1;panel()});
   if(TAB==="stats")drawBal("cBal",o.so_du||[]);
-  const m=$("more");if(m)m.onclick=()=>{SHOW+=30;panel()};
+  document.querySelectorAll(".pager button[data-p]").forEach(e=>e.onclick=()=>{PG=+e.dataset.p;panel();$("tabs").scrollIntoView({behavior:"smooth",block:"start"})});
 }
 /* ---------- chi tiết 1 lệnh + chart ---------- */
 function info(l,v){return v===""||v==null?"":`<div><span>${l}</span><b>${v}</b></div>`}
@@ -492,7 +504,7 @@ function start(d){
   $("upd").textContent="Cập nhật "+vn(DATA.updated);
   if(!BOTS.length){$("openList").innerHTML='<div class="empty box">Chưa có bot nào đặt lệnh trên sàn</div>';return}
   $("bots").innerHTML=BOTS.map((b,i)=>`<button data-i="${i}">${esc(botName(b))}</button>`).join("");
-  document.querySelectorAll("#bots button").forEach(e=>e.onclick=()=>{BOT=+e.dataset.i;Q="";SHOW=20;try{localStorage.setItem("bot2",BOT)}catch(_){};render()});
+  document.querySelectorAll("#bots button").forEach(e=>e.onclick=()=>{BOT=+e.dataset.i;Q="";PG=1;try{localStorage.setItem("bot2",BOT)}catch(_){};render()});
   render();
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
