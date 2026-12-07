@@ -292,7 +292,8 @@ function ctx(){
   const pnlUsd=x=>{const p=rc.P[x.key];return x.trang_thai==="giu"&&p&&p.lai_usdt!=null?p.lai_usdt:x.usd};
   const nowPx=x=>{const p=rc.P[x.key];return p&&p.gia_hien!=null?p.gia_hien:x.trang_thai==="giu"?x.gia_hien:(paper[x.key]||{}).price};
   const slOf=x=>{const s=rc.S[x.key];return s?(s.kich||s.gia):(x.sl||(paper[x.key]||{}).sl)};      // chờ khớp: SL dự kiến (đặt lên sàn khi khớp)
-  const tpOf=x=>x.tp?px(x.tp):"auto";
+  const tpOf=x=>{if(x.tp)return px(x.tp);const e=(paper[x.key]||{}).tp_est;    // bot 1h: TP ước tính = giá để RSI 1h chạm ngưỡng chốt
+    return e&&(x.trang_thai==="giu"||x.trang_thai==="cho")?"≈ "+px(e):"auto"};
   const bad=Object.values(rc.R).filter(m=>m.length).length+rc.extra.length;
   return {b,o,L,rc,paper,hold,wait,done,pnlUsd,nowPx,slOf,tpOf,bad};
 }
@@ -348,7 +349,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;PG=1;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot 1h tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35) hoặc giữ đủ 48 giờ. Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35) hoặc giữ đủ 48 giờ; "≈ giá" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ). Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
