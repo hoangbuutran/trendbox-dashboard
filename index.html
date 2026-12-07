@@ -171,6 +171,16 @@ footer{font-size:12px;color:var(--ink-2);margin-top:18px;line-height:1.6}
   table.cards td:first-child{grid-column:1/-1;font-size:15px;border-bottom:1px solid var(--grid);padding-bottom:6px;margin-bottom:3px;justify-content:flex-start;gap:6px}
   table.cards td:first-child::before{content:none}
   table.cards td:empty{display:none}
+  table.cards td.w{grid-column:1/-1;justify-content:flex-start;text-align:left;gap:10px}
+  table.cards td.w::before{min-width:74px}
+  .health{flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;font-size:13px}
+  .health .sep{display:none}
+  .tabs button{padding:11px 8px 9px;font-size:13.5px}
+  .tile .lbl{font-size:12px}.tile .meta{font-size:11.5px}
+  .sec h2{font-size:16px}
+  .oc{padding:12px 13px}
+  .oc-h .st{margin-left:0;width:100%;font-size:13px}
+  .pager button{min-width:36px;height:34px}
   #modal{padding:0;background:var(--surface)}
   .mbox{max-width:none;min-height:100%;border:0;border-radius:0;padding:0 14px 16px}
   .mhead{margin:0 -14px 8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-radius:0}
@@ -370,7 +380,7 @@ function panel(){
   if(TAB==="closed"){
     let rows=[...done].filter(mq).filter(x=>WL==="all"||(WL==="win"?x.lai>0:x.lai<=0)).sort((a,b)=>String(b.dong_luc).localeCompare(String(a.dong_luc)));
     const pg=pager(rows);rows=pg.rows;
-    h=tools(true)+table([["Lệnh",x=>`<b>${sym(x.sym)}</b> ${side(x.side)}`,"l"],["Kết quả",x=>state(x,C)[1],"l"],["Entry",x=>px(x.gia_khop)],
+    h=tools(true)+table([["Lệnh",x=>`<b>${sym(x.sym)}</b> ${side(x.side)}`,"l"],["Kết quả",x=>state(x,C)[1],"l w"],["Entry",x=>px(x.gia_khop)],
       ["Exit",x=>px(x.gia_dong)],["SL",x=>px(x.sl)],["Đóng vì",x=>esc(why(x.ly_do)),"l"],["Vốn",x=>`$${num(x.usdt,0)}`],
       ["Giữ",x=>dur(holdH(x))],["Đóng lúc",x=>vn(x.dong_luc)]],rows,true,true)
       +pg.html;
@@ -392,22 +402,22 @@ function panel(){
       +`<div class="sub" style="margin-top:6px">Vị thế trên sàn (${(s.vi_the||[]).length})</div>`
       +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${side(x.side)}`,"l"],["Khối lượng",x=>num(x.qty)],["Entry (sàn)",x=>px(x.gia_vao)],
         ["Giá hiện tại",x=>px(x.gia_hien)],["Giá trị",x=>x.usdt==null?"":num(x.usdt,2)+" USDT"],["Lời/lỗ",x=>x.lai_usdt==null?"":`<span class="${cls(x.lai_usdt)}">${usd(x.lai_usdt)}</span>`],
-        ["Giá thanh lý",x=>px(x.thanh_ly)]],s.vi_the||[])
+        ["Giá thanh lý",x=>px(x.thanh_ly)]],s.vi_the||[],true)
       +`<div class="sub" style="margin-top:14px">Lệnh chờ trên sàn (${(s.lenh_cho||[]).length})</div>`
-      +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${sideBS(x)}`,"l"],["Loại",x=>esc(x.loai||""),"l"],["Giá",x=>px(x.gia)],["Khối lượng",x=>num(x.qty)],["Đặt lúc",x=>vn(x.luc)],["Mã lệnh",x=>esc(x.id),"l"]],s.lenh_cho||[])
+      +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${sideBS(x)}`,"l"],["Loại",x=>esc(x.loai||""),"l"],["Giá",x=>px(x.gia)],["Khối lượng",x=>num(x.qty)],["Đặt lúc",x=>vn(x.luc)],["Mã lệnh",x=>esc(x.id),"l w"]],s.lenh_cho||[],true)
       +`<div class="sub" style="margin-top:14px">SL / TP trên sàn (${(s.bao_ve||[]).length})</div>`
-      +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${sideBS(x)}`,"l"],["Loại",x=>esc(x.loai||""),"l"],["Giá kích hoạt",x=>px(x.kich)],["Khối lượng",x=>num(x.qty)],["Mã lệnh",x=>esc(x.id),"l"]],s.bao_ve||[]);
+      +table([["Coin",x=>`<b>${sym(x.osym)}</b> ${sideBS(x)}`,"l"],["Loại",x=>esc(x.loai||""),"l"],["Giá kích hoạt",x=>px(x.kich)],["Khối lượng",x=>num(x.qty)],["Mã lệnh",x=>esc(x.id),"l w"]],s.bao_ve||[],true);
     }
   }else if(TAB==="log"){
     const pg=pager(sanLog(o).filter(mq));const rows=pg.rows;
     h=tools(false)+`<div class="sub">Mọi việc bot làm trên sàn · mới nhất trước</div>`
-      +table([["Lúc",x=>vn(x.luc),"l"],["Coin",x=>sym(x.sym),"l"],["Chi tiết",x=>esc(x.ghi_chu||""),"l"]],rows)
+      +table([["Lúc",x=>vn(x.luc),"l"],["Coin",x=>sym(x.sym),"l"],["Chi tiết",x=>esc(x.ghi_chu||""),"l w"]],rows,true)
       +pg.html;
   }else{
     const pg=pager([...b.runs].reverse());const rows=pg.rows;
     h=`<div class="sub">${isTuan(b)?"Quét mỗi 4 giờ (:45)":"Quét mỗi giờ (:01)"} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau · tín hiệu = coin đổi box lượt đó, bỏ = lý do không vào</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],
-      ["Thị trường",x=>esc(mkt(x.thi_truong)),"l"],["Tín hiệu",x=>x.tin_hieu??""],["Vào",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
-      ["Chờ khớp",x=>x.dang_cho??""],["Bỏ vì",x=>esc(boVi(x.ly_do_bo)),"l"],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows,true)
+      ["Thị trường",x=>esc(mkt(x.thi_truong)),"l w"],["Tín hiệu",x=>x.tin_hieu??""],["Vào",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
+      ["Chờ khớp",x=>x.dang_cho??""],["Bỏ vì",x=>esc(boVi(x.ly_do_bo)),"l w"],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows,true)
       +pg.html;
   }
   $("panel").innerHTML=h;
