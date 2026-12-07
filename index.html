@@ -301,6 +301,8 @@ function render(){
   $("health").className="health"+(ok?"":" bad");
   $("health").innerHTML=(ok?`<b>✅ Bot chạy bình thường</b>`:`<b>${issues.join(" · ")}</b>`)
     +`<span class="sep">·</span><span>Quét lúc ${run?vn(run.chay_luc):"–"} (${isTuan(b)?"mỗi 4 giờ":"mỗi giờ"})</span>`
+    +(run&&run.thi_truong?`<span class="sep">·</span><span>🌐 ${esc(mkt(run.thi_truong))}</span>`:"")
+    +(run&&run.tin_hieu!=null?`<span class="sep">·</span><span>🔎 ${run.tin_hieu} tín hiệu · vào ${run.lenh_moi??0}</span>`:"")
     +(rc.none?"":`<span class="sep">·</span><span>${bad?"":"✅ "}Đối chiếu sàn ${vn(rc.luc)}</span>`)
     +`<span class="sep">·</span><span>${SAN(o.exchange)} DEMO · ${o.market==="spot"?"spot":"perp 1x"}</span>`;
   document.querySelectorAll("#health a[data-go]").forEach(a=>a.onclick=()=>{TAB=a.dataset.go;render();$("tabs").scrollIntoView({behavior:"smooth"})});
@@ -331,7 +333,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;SHOW=20;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot 1h tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), box ngày đóng ngược chiều lệnh, hoặc giữ đủ 48 giờ. Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP auto = bot 1h tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35) hoặc giữ đủ 48 giờ. Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
@@ -342,6 +344,8 @@ function orderCard(x,C){
     <div class="oc-f"><span>${x.trang_thai==="giu"?`vào ${vn(x.khop_luc)} · đã chạy ${dur(holdH(x))}`:`đặt ${vn(x.dat_luc)}${dist?" · "+dist:""}`}</span>
       <span>${C.rc.none?"":m&&m.length?`<span class="down">⚠️ ${esc(m.join(" · "))}</span>`:'<span class="up">✓ khớp sàn</span>'}</span></div></div>`;
 }
+const mkt=t=>{t=String(t||"");const m=t.match(/^(\S+):\s*(.*?)(?:\s*→\s*(.*))?$/);return m?(m[3]?`${m[2]} → ${m[3]}`:m[2]):t};
+const boVi=j=>{try{const d=JSON.parse(j||"{}");return Object.entries(d).slice(0,4).map(([k,v])=>`${k} ${v}`).join(" · ")}catch(_){return ""}};
 const sanLog=o=>(o.nhat_ky||[]).filter(x=>!o.start||String(x.luc)>=String(o.start));
 function tools(withWL){
   return `<div class="tools"><input class="search" id="q" placeholder="Tìm coin…" value="${esc(Q)}" autocomplete="off">${withWL?`<div class="seg sm" id="wl">
@@ -389,8 +393,9 @@ function panel(){
       +(n>SHOW*2?`<button class="more" id="more">Xem thêm (còn ${n-SHOW*2})</button>`:"");
   }else{
     let rows=[...b.runs].reverse();const n=rows.length;rows=rows.slice(0,SHOW);
-    h=`<div class="sub">${isTuan(b)?"Quét mỗi 4 giờ (:45)":"Quét mỗi giờ (:01)"} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],["Lệnh mới",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
-      ["Chờ khớp",x=>x.dang_cho??""],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows)
+    h=`<div class="sub">${isTuan(b)?"Quét mỗi 4 giờ (:45)":"Quét mỗi giờ (:01)"} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau · tín hiệu = coin đổi box lượt đó, bỏ = lý do không vào</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],
+      ["Thị trường",x=>esc(mkt(x.thi_truong)),"l"],["Tín hiệu",x=>x.tin_hieu??""],["Vào",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
+      ["Chờ khớp",x=>x.dang_cho??""],["Bỏ vì",x=>esc(boVi(x.ly_do_bo)),"l"],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows,true)
       +(n>SHOW?`<button class="more" id="more">Xem thêm (còn ${n-SHOW} lượt)</button>`:"");
   }
   $("panel").innerHTML=h;
