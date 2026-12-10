@@ -289,13 +289,14 @@ function recon(o){
       const i=pos.findIndex((y,j)=>!usedP.has(j)&&y.osym===x.osym&&y.side===x.side);
       if(i<0)m.push("sàn KHÔNG có vị thế");
       else{usedP.add(i);P[x.key]=pos[i];if(!near(pos[i].qty,x.qty,0.01))m.push(`khối lượng sàn ${num(pos[i].qty)} ≠ sổ ${num(x.qty)}`)}
-      const st=bv.find(y=>!usedO.has(y.id)&&y.id===String(x.algo))||bv.find(y=>!usedO.has(y.id)&&y.osym===x.osym);
+      const st=bv.find(y=>!usedO.has(y.id)&&y.id===String(x.algo))||bv.find(y=>!usedO.has(y.id)&&y.osym===x.osym&&y.id!==String(x.tp_oid)&&y.loai!=="LIMIT");
+      const tq=x.tp_oid&&bv.find(y=>y.id===String(x.tp_oid));if(tq)usedO.add(tq.id);   // bot 15m: lệnh TP limit +1% (reduce-only) của bot
       if(!st)m.push("KHÔNG có SL trên sàn");else{usedO.add(st.id);S[x.key]=st}
     }
     R[x.key]=m;
   }
   pos.forEach((p,j)=>{if(!usedP.has(j)&&!(p.usdt!=null&&p.usdt<1))extra.push({osym:p.osym,msg:`vị thế ${p.side>0?"LONG":"SHORT"} ${num(p.qty)} (${num(p.usdt,0)} USDT) – bot không quản lý`})});
-  const ids=new Set(L.filter(x=>x.trang_thai==="giu"||x.trang_thai==="cho").flatMap(x=>[x.oid,x.dong_oid,x.algo]).filter(Boolean).map(String));
+  const ids=new Set(L.filter(x=>x.trang_thai==="giu"||x.trang_thai==="cho").flatMap(x=>[x.oid,x.dong_oid,x.algo,x.tp_oid]).filter(Boolean).map(String));
   for(const q of [...oo,...bv])if(!usedO.has(q.id)&&!ids.has(q.id))extra.push({osym:q.osym,msg:`lệnh ${esc(q.loai||"")} ${q.side>0?"mua":"bán"} @ ${px(q.kich||q.gia)} – bot không biết`});
   return {R,P,S,extra,luc:s.luc,loi:s.loi};
 }
