@@ -254,7 +254,12 @@ const side=s=>s>0?'<span class="tag long">LONG</span>':'<span class="tag short">
 const near=(a,b,tol)=>a!=null&&b!=null&&Math.abs(a/b-1)<=tol;
 const SAN=e=>({okx:"OKX",binance:"Binance"})[String(e||"").toLowerCase()]||String(e||"").toUpperCase();
 const isTuan=b=>String(b.name).startsWith("tuan");
-const botName=b=>`Bot ${isTuan(b)?"4h":"1h"} · ${SAN(b.okx.exchange)}`;
+const isM15=b=>String(b.name).startsWith("m15");
+/* từng bot: nhãn, chu kỳ quét (giờ), chữ hiện */
+const KIND=b=>isTuan(b)?{tf:"4h spot",every:4,maxAge:5,quet:"mỗi 4 giờ",quetDai:"Quét mỗi 4 giờ (:45)"}
+  :isM15(b)?{tf:"15m",every:.25,maxAge:.6,quet:"mỗi 15 phút",quetDai:"Quét mỗi 15 phút (:01 :16 :31 :46)"}
+  :{tf:"1h",every:1,maxAge:1.6,quet:"mỗi giờ",quetDai:"Quét mỗi giờ (:01)"};
+const botName=b=>`Bot ${KIND(b).tf} · ${SAN(b.okx.exchange)}`;
 const bot=()=>BOTS[BOT];
 const holdH=x=>x.khop_luc?((x.dong_luc?toD(x.dong_luc):new Date())-toD(x.khop_luc))/36e5:null;
 const dur=h=>h==null?"":h<48?`${Math.round(h)} giờ`:`${(h/24).toFixed(1)} ngày`;
@@ -300,7 +305,9 @@ function ctx(){
   const pnlUsd=x=>{const p=rc.P[x.key];return x.trang_thai==="giu"&&p&&p.lai_usdt!=null?p.lai_usdt:x.usd};
   const nowPx=x=>{const p=rc.P[x.key];return p&&p.gia_hien!=null?p.gia_hien:x.trang_thai==="giu"?x.gia_hien:(paper[x.key]||{}).price};
   const slOf=x=>{const s=rc.S[x.key];return s?(s.kich||s.gia):(x.sl||(paper[x.key]||{}).sl)};      // chờ khớp: SL dự kiến (đặt lên sàn khi khớp)
-  const tpOf=x=>{if(x.tp)return px(x.tp);const e=(paper[x.key]||{}).tp_est;    // bot 1h: TP ước tính = giá để RSI 1h chạm ngưỡng chốt
+  const tpOf=x=>{if(x.tp)return px(x.tp);
+    if(isM15(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*(1+x.side*.01))+" (+1%)";   // bot 15m: TP = giá khớp ±1%, đặt lên sàn khi khớp
+    const e=(paper[x.key]||{}).tp_est;    // bot 1h: TP ước tính = giá để RSI 1h chạm ngưỡng chốt
     return e&&(x.trang_thai==="giu"||x.trang_thai==="cho")?"≈ "+px(e):"auto"};
   const bad=Object.values(rc.R).filter(m=>m.length).length+rc.extra.length;
   return {b,o,L,rc,paper,hold,wait,done,pnlUsd,nowPx,slOf,tpOf,bad};
@@ -318,13 +325,13 @@ function state(x,C){
 function render(){
   const C=ctx(), {b,o,rc,hold,wait,done,pnlUsd,bad}=C, tk=o.tai_khoan, cap=DATA.capital;
   document.querySelectorAll("#bots button").forEach((e,i)=>e.classList.toggle("on",i===BOT));
-  const run=b.runs.length?b.runs[b.runs.length-1]:null, age=run?(Date.now()-toD(run.chay_luc))/36e5:99, maxAge=isTuan(b)?5:1.6;
+  const run=b.runs.length?b.runs[b.runs.length-1]:null, age=run?(Date.now()-toD(run.chay_luc))/36e5:99, maxAge=KIND(b).maxAge;
   const ok=age<=maxAge&&!bad&&!(run&&run.so_loi>0)&&!rc.loi;
   const issues=[age>maxAge?`⏰ bot chưa quét ${age.toFixed(1)} giờ`:"",bad?`⚠️ sổ bot lệch sàn ${bad} chỗ – <a data-go="doi">xem</a>`:"",
     run&&run.so_loi>0?`⚠️ ${run.so_loi} lỗi ở lượt quét cuối – <a data-go="runs">xem</a>`:"",rc.loi?`❗ ${esc(rc.loi)}`:""].filter(Boolean);
   $("health").className="health"+(ok?"":" bad");
   $("health").innerHTML=(ok?`<b>✅ Bot chạy bình thường</b>`:`<b>${issues.join(" · ")}</b>`)
-    +`<span class="sep">·</span><span>Quét lúc ${run?vn(run.chay_luc):"–"} (${isTuan(b)?"mỗi 4 giờ":"mỗi giờ"})</span>`
+    +`<span class="sep">·</span><span>Quét lúc ${run?vn(run.chay_luc):"–"} (${KIND(b).quet})</span>`
     +(run&&run.thi_truong?`<span class="sep">·</span><span>🌐 ${esc(mkt(run.thi_truong))}</span>`:"")
     +(run&&run.tin_hieu!=null?`<span class="sep">·</span><span>🔎 ${run.tin_hieu} tín hiệu · vào ${run.lenh_moi??0}</span>`:"")
     +(rc.none?"":`<span class="sep">·</span><span>${bad?"":"✅ "}Đối chiếu sàn ${vn(rc.luc)}</span>`)
@@ -362,7 +369,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;PG=1;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35) hoặc giữ đủ 48 giờ; "≈ giá" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ). Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. ${isM15(b)?"TP bot 15m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 1,5% từ lúc vào hoặc giữ đủ 12 giờ.":"TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), BTC chạy ngược ≥ 4% từ lúc vào hoặc giữ đủ 48 giờ; \"≈ giá\" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ)."} Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
@@ -429,7 +436,7 @@ function panel(){
       +pg.html;
   }else{
     const pg=pager([...b.runs].reverse());const rows=pg.rows;
-    h=`<div class="sub">${isTuan(b)?"Quét mỗi 4 giờ (:45)":"Quét mỗi giờ (:01)"} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau · tín hiệu = coin đổi box lượt đó, bỏ = lý do không vào</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],
+    h=`<div class="sub">${KIND(b).quetDai} · đặt lệnh sàn ngay sau khi quét, báo Telegram sau · tín hiệu = coin đổi box lượt đó, bỏ = lý do không vào</div>`+table([["Lúc",x=>vn(x.chay_luc),"l"],
       ["Thị trường",x=>esc(mkt(x.thi_truong)),"l w"],["Tín hiệu",x=>x.tin_hieu??""],["Vào",x=>x.lenh_moi??""],["Đang chạy",x=>x.dang_giu??""],
       ["Chờ khớp",x=>x.dang_cho??""],["Bỏ vì",x=>esc(boVi(x.ly_do_bo)),"l w"],["Lỗi",x=>x.so_loi?`<span class="down">${x.so_loi}</span>`:"0"]],rows,true)
       +pg.html;
