@@ -1,10 +1,11 @@
 """Vẽ icon PWA cho trang thống kê (chạy 1 lần, PNG đã commit): python make_icons.py
-Hình: nền xanh gradient, các BOX TrendBox (cam -> xanh) + đường giá đi lên, nến trắng."""
+Hình (11/12/2026): nền tối, 3 box TrendBox bậc thang (cam -> cam -> xanh = đảo chiều tăng) + mũi tên trắng đi lên. Gọn, rõ ở cỡ nhỏ."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent / "icons"
 S = 1024                                            # vẽ to rồi thu nhỏ cho mịn
+ORANGE, GREEN, WHITE = (255, 138, 61), (34, 197, 94), (255, 255, 255)
 
 
 def lerp(a, b, t):
@@ -13,39 +14,55 @@ def lerp(a, b, t):
 
 def draw(maskable: bool) -> Image.Image:
     im = Image.new("RGBA", (S, S))
-    top, bot = (51, 140, 237), (14, 61, 126)          # #338ced -> #0e3d7e
     g = ImageDraw.Draw(im)
+    top, bot = (30, 36, 52), (10, 12, 18)            # nền xám xanh đậm -> gần đen (khớp theme #0b0b0b)
     for y in range(S):
         g.line([(0, y), (S, y)], fill=lerp(top, bot, y / S) + (255,))
     if not maskable:                                   # icon thường: bo góc; maskable: tràn nền, hệ điều hành tự cắt
         m = Image.new("L", (S, S), 0)
-        ImageDraw.Draw(m).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=255)
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.23), fill=255)
         im.putalpha(m)
-    d = ImageDraw.Draw(im, "RGBA")
-    pad = S * (0.20 if maskable else 0.14)             # maskable: giữ nội dung trong vùng an toàn 80%
-    x0, x1, y0, y1 = pad, S - pad, pad * 0.80, S - pad * 1.20         # nhích lên cho cân
+    pad = S * (0.22 if maskable else 0.15)             # maskable: nội dung trong vùng an toàn
+    x0, x1, y0, y1 = pad, S - pad, pad, S - pad
     W, H = x1 - x0, y1 - y0
-    # 3 box: cam (giảm) -> cam -> xanh (đảo chiều tăng)
-    boxes = [(0.00, 0.30, 0.46, 0.74, (244, 114, 48)), (0.33, 0.62, 0.52, 0.82, (244, 114, 48)),
-             (0.65, 1.00, 0.10, 0.50, (10, 172, 35))]
-    for a, b, c, e, col in boxes:
-        d.rounded_rectangle([x0 + W * a, y0 + H * c, x0 + W * b, y0 + H * e], radius=int(S * 0.025),
-                            fill=col + (150,), outline=col + (255,), width=int(S * 0.012))
-    # nến trắng
-    cs = [(0.06, 0.52, 0.66), (0.16, 0.58, 0.72), (0.25, 0.60, 0.70), (0.39, 0.62, 0.76), (0.49, 0.66, 0.78),
-          (0.57, 0.60, 0.72), (0.71, 0.40, 0.56), (0.81, 0.26, 0.42), (0.91, 0.14, 0.30)]
-    bw = W * 0.055
-    for cx, hi, lo in cs:
-        x = x0 + W * cx
-        d.line([(x, y0 + H * (hi - 0.05)), (x, y0 + H * (lo + 0.05))], fill=(255, 255, 255, 230), width=int(S * 0.010))
-        d.rounded_rectangle([x - bw / 2, y0 + H * hi, x + bw / 2, y0 + H * lo], radius=int(S * 0.008), fill=(255, 255, 255, 245))
-    # đường flip / xu hướng đi lên
-    pts = [(x0 + W * 0.02, y0 + H * 0.70), (x0 + W * 0.30, y0 + H * 0.72), (x0 + W * 0.52, y0 + H * 0.78),
-           (x0 + W * 0.66, y0 + H * 0.52), (x0 + W * 0.98, y0 + H * 0.12)]
+    gap = W * 0.06
+    bw = (W - 2 * gap) / 3
+    # 3 box bậc thang: (đáy, đỉnh) theo tỉ lệ chiều cao, từ dưới lên
+    boxes = [(0.62, 1.00, ORANGE), (0.44, 0.80, ORANGE), (0.00, 0.56, GREEN)]
     glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).line(pts, fill=(255, 214, 10, 200), width=int(S * 0.05), joint="curve")
-    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * 0.012)))
-    d.line(pts, fill=(255, 214, 10, 255), width=int(S * 0.028), joint="curve")
+    gd = ImageDraw.Draw(glow)
+    rects = []
+    for i, (t, b, col) in enumerate(boxes):
+        r = [x0 + i * (bw + gap), y0 + H * t, x0 + i * (bw + gap) + bw, y0 + H * b]
+        rects.append((r, col))
+        gd.rounded_rectangle(r, radius=int(S * 0.05), fill=col + (90 if col == GREEN else 40,))
+    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * 0.04)))
+    d = ImageDraw.Draw(im, "RGBA")
+    for r, col in rects:
+        d.rounded_rectangle(r, radius=int(S * 0.05), fill=col + (255,))
+    # mũi tên trắng: từ giữa box 1 -> đỉnh box 3
+    (r1, _), (r2, _), (r3, _) = rects
+    pts = [((r1[0] + r1[2]) / 2, (r1[1] + r1[3]) / 2 + H * 0.04), ((r2[0] + r2[2]) / 2, (r2[1] + r2[3]) / 2 + H * 0.02),
+           (r3[0] + bw * 0.62, r3[1] + H * 0.20)]
+    lw = int(S * 0.05)
+    import math
+    (ax, ay), (bx, by) = pts[1], pts[2]
+    ang = math.atan2(by - ay, bx - ax)
+    L, Wd = S * 0.15, S * 0.095
+    tip = (bx + math.cos(ang) * L * 0.5, by + math.sin(ang) * L * 0.5)
+    base = (tip[0] - math.cos(ang) * L, tip[1] - math.sin(ang) * L)
+    nx, ny = -math.sin(ang), math.cos(ang)
+    tri = [tip, (base[0] + nx * Wd, base[1] + ny * Wd), (base[0] - nx * Wd, base[1] - ny * Wd)]
+    line = pts[:2] + [base]
+    sh = Image.new("RGBA", (S, S), (0, 0, 0, 0))                      # bóng tối mờ sau mũi tên cho nổi trên box
+    sd = ImageDraw.Draw(sh)
+    sd.line(line, fill=(0, 0, 0, 170), width=int(lw * 1.8), joint="curve"); sd.polygon(tri, fill=(0, 0, 0, 170))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(S * 0.018)))
+    d = ImageDraw.Draw(im, "RGBA")
+    d.line(line, fill=WHITE + (255,), width=lw, joint="curve")
+    p = pts[0]
+    d.ellipse([p[0] - lw / 2, p[1] - lw / 2, p[0] + lw / 2, p[1] + lw / 2], fill=WHITE + (255,))
+    d.polygon(tri, fill=WHITE + (255,))
     return im
 
 

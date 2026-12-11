@@ -1,7 +1,7 @@
 {
   "name": "TrendBox · Thống kê bot",
   "short_name": "TrendBox",
-  "description": "Thống kê lệnh, lời lỗ và chart của 2 bot TrendBox",
+  "description": "Thống kê lệnh, lời lỗ và chart của 3 bot TrendBox (15m · 1h · 4h spot)",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",
@@ -10,9 +10,9 @@
   "background_color": "#0b0b0b",
   "theme_color": "#0b0b0b",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }

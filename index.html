@@ -6,9 +6,9 @@
 <title>TrendBox Lệnh sàn</title>
 <meta name="description" content="Lệnh thật của bot TrendBox trên sàn (Binance / OKX demo): lệnh đang mở, lời lỗ, đối chiếu sàn, chart từng lệnh.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
-<link rel="icon" type="image/png" sizes="96x96" href="icons/icon-96.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=2">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/icon-96.png?v=2">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -196,7 +196,7 @@ footer{font-size:12px;color:var(--ink-2);margin-top:18px;line-height:1.6}
 </head>
 <body>
 <div class="top"><div class="wrap">
-  <div class="brand"><img class="logo" src="icons/icon-96.png" alt=""><div><b>TrendBox · Lệnh trên sàn</b><small id="upd">Đang tải…</small></div></div>
+  <div class="brand"><img class="logo" src="icons/icon-96.png?v=2" alt=""><div><b>TrendBox · Lệnh trên sàn</b><small id="upd">Đang tải…</small></div></div>
   <div class="seg" id="bots"></div>
   <button class="icon-btn" id="theme" title="Đổi sáng / tối" aria-label="Đổi sáng / tối">◐</button>
   <button class="icon-btn" id="lockBtn" title="Khoá" aria-label="Khoá">🔒</button>
@@ -224,7 +224,7 @@ footer{font-size:12px;color:var(--ink-2);margin-top:18px;line-height:1.6}
 </main>
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <div id="lock"><form class="lockbox" id="lockForm" autocomplete="on">
-  <img class="logo" src="icons/icon-96.png" alt="" style="width:52px;height:52px;border-radius:12px"><h1>TrendBox · Lệnh trên sàn</h1>
+  <img class="logo" src="icons/icon-96.png?v=2" alt="" style="width:52px;height:52px;border-radius:12px"><h1>TrendBox · Lệnh trên sàn</h1>
   <div class="muted" style="font-size:13px">Số liệu đã mã hoá. Nhập mật khẩu để xem.</div>
   <input type="text" name="username" value="trendbox" autocomplete="username" hidden>
   <input type="password" id="pw" placeholder="Mật khẩu" autocomplete="current-password" required>
@@ -291,6 +291,8 @@ function recon(o){
       else{usedP.add(i);P[x.key]=pos[i];if(!near(pos[i].qty,x.qty,0.01))m.push(`khối lượng sàn ${num(pos[i].qty)} ≠ sổ ${num(x.qty)}`)}
       const st=bv.find(y=>!usedO.has(y.id)&&y.id===String(x.algo))||bv.find(y=>!usedO.has(y.id)&&y.osym===x.osym&&y.id!==String(x.tp_oid)&&y.loai!=="LIMIT");
       const tq=x.tp_oid&&bv.find(y=>y.id===String(x.tp_oid));if(tq)usedO.add(tq.id);   // bot 15m: lệnh TP limit +1% (reduce-only) của bot
+      if(o.market==="spot"&&String(x.algo||"").startsWith("L:")){   // bot 4h spot: OCO = LIMIT_MAKER chốt lời (+8%) + STOP_LOSS cắt lỗ
+        const tl=[...oo,...bv].find(y=>!usedO.has(y.id)&&y.osym===x.osym&&y.side<0&&/LIMIT/.test(y.loai||"")&&!y.kich);if(tl)usedO.add(tl.id)}
       if(!st)m.push("KHÔNG có SL trên sàn");else{usedO.add(st.id);S[x.key]=st}
     }
     R[x.key]=m;
@@ -307,7 +309,8 @@ function ctx(){
   const nowPx=x=>{const p=rc.P[x.key];return p&&p.gia_hien!=null?p.gia_hien:x.trang_thai==="giu"?x.gia_hien:(paper[x.key]||{}).price};
   const slOf=x=>{const s=rc.S[x.key];return s?(s.kich||s.gia):(x.sl||(paper[x.key]||{}).sl)};      // chờ khớp: SL dự kiến (đặt lên sàn khi khớp)
   const tpOf=x=>{if(x.tp)return px(x.tp);
-    if(isM15(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*(1+x.side*.01))+" (+1%)";   // bot 15m: TP = giá khớp ±1%, đặt lên sàn khi khớp
+    if(isM15(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*(1+x.side*.01))+" (+1%)";
+    if(isTuan(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*1.08)+" (+8%)";   // bot 4h spot: OCO chốt +8% đặt khi khớp   // bot 15m: TP = giá khớp ±1%, đặt lên sàn khi khớp
     const e=(paper[x.key]||{}).tp_est;    // bot 1h: TP ước tính = giá để RSI 1h chạm ngưỡng chốt
     return e&&(x.trang_thai==="giu"||x.trang_thai==="cho")?"≈ "+px(e):"auto"};
   const bad=Object.values(rc.R).filter(m=>m.length).length+rc.extra.length;
@@ -370,7 +373,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;PG=1;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. ${isM15(b)?"TP bot 15m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 1,5% từ lúc vào hoặc giữ đủ 12 giờ.":"TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), BTC chạy ngược ≥ 4% từ lúc vào hoặc giữ đủ 48 giờ; \"≈ giá\" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ)."} Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. ${isTuan(b)?"Bot 4h spot chỉ MUA: khớp xong đặt OCO trên sàn = chốt lời +8% + cắt lỗ 4×ATR ngày; bán sớm khi box tuần đóng cam, BTC xuống dưới flip tuần hoặc giữ đủ 14 ngày. Vị thế = số coin bot đã mua.":isM15(b)?"TP bot 15m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 1,5% từ lúc vào hoặc giữ đủ 12 giờ.":"TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), BTC chạy ngược ≥ 4% từ lúc vào hoặc giữ đủ 48 giờ; \"≈ giá\" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ)."} Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
@@ -499,7 +502,7 @@ function drawBal(id,pts){charts[id]?.destroy();const el=$(id);if(!el||pts.length
 /* ---------- điều khiển ---------- */
 $("theme").onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
   const nx=cur==="dark"?"light":"dark";document.documentElement.dataset.theme=nx;try{localStorage.setItem("theme",nx)}catch(_){};if(DATA)render()};
-try{const th=localStorage.getItem("theme");if(th)document.documentElement.dataset.theme=th;BOT=+(localStorage.getItem("bot2")||0)}catch(_){}
+try{const th=localStorage.getItem("theme");if(th)document.documentElement.dataset.theme=th;BOT=+(localStorage.getItem("bot3")||0)}catch(_){}
 /* ---------- giải mã (AES-256-GCM, khoá PBKDF2 từ mật khẩu) ---------- */
 let KEY=null, META=null; const IMGS=new Map();
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -536,7 +539,7 @@ function start(d){
   $("upd").textContent="Cập nhật "+vn(DATA.updated);
   if(!BOTS.length){$("openList").innerHTML='<div class="empty box">Chưa có bot nào đặt lệnh trên sàn</div>';return}
   $("bots").innerHTML=BOTS.map((b,i)=>`<button data-i="${i}">${esc(botName(b))}</button>`).join("");
-  document.querySelectorAll("#bots button").forEach(e=>e.onclick=()=>{BOT=+e.dataset.i;Q="";PG=1;try{localStorage.setItem("bot2",BOT)}catch(_){};render()});
+  document.querySelectorAll("#bots button").forEach(e=>e.onclick=()=>{BOT=+e.dataset.i;Q="";PG=1;try{localStorage.setItem("bot3",BOT)}catch(_){};render()});
   render();
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
