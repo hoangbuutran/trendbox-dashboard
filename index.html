@@ -256,9 +256,11 @@ const SAN=e=>({okx:"OKX",binance:"Binance"})[String(e||"").toLowerCase()]||Strin
 const isTuan=b=>String(b.name).startsWith("tuan");
 const tuanOm=b=>!!(b.rules&&b.rules.trail_box_weeks)&&!((b.rules||{}).tp_pct>0);   // 4h spot ôm: dời SL lên đáy nến tuần, bán khi box tuần cam
 const isM15=b=>String(b.name).startsWith("m15");
+const isM5=b=>String(b.name).startsWith("m5_");
 /* từng bot: nhãn, chu kỳ quét (giờ), chữ hiện */
 const KIND=b=>isTuan(b)?{tf:"4h spot",every:4,maxAge:5,quet:"mỗi 4 giờ",quetDai:"Quét mỗi 4 giờ (:45)"}
   :isM15(b)?{tf:"15m",every:.25,maxAge:.6,quet:"mỗi 15 phút",quetDai:"Quét mỗi 15 phút (:01 :16 :31 :46)"}
+  :isM5(b)?{tf:"5m",every:.25,maxAge:.6,quet:"mỗi 5 phút",quetDai:"Quét mỗi 5 phút (:01 :06 … :56), số liệu lên trang mỗi 15 phút"}
   :{tf:"1h",every:1,maxAge:1.6,quet:"mỗi giờ",quetDai:"Quét mỗi giờ (:01)"};
 const botName=b=>`Bot ${KIND(b).tf} · ${SAN(b.okx.exchange)}`;
 const bot=()=>BOTS[BOT];
@@ -310,7 +312,7 @@ function ctx(){
   const nowPx=x=>{const p=rc.P[x.key];return p&&p.gia_hien!=null?p.gia_hien:x.trang_thai==="giu"?x.gia_hien:(paper[x.key]||{}).price};
   const slOf=x=>{const s=rc.S[x.key];return s?(s.kich||s.gia):(x.sl||(paper[x.key]||{}).sl)};      // chờ khớp: SL dự kiến (đặt lên sàn khi khớp)
   const tpOf=x=>{if(x.tp)return px(x.tp);
-    if(isM15(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*(1+x.side*.01))+" (+1%)";
+    if((isM15(b)||isM5(b))&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*(1+x.side*.01))+" (+1%)";
     if(isTuan(b)&&tuanOm(b))return "ôm tới box tuần cam";   // bot 4h spot từ 11/12/2026: không chốt lời cố định
     if(isTuan(b)&&x.trang_thai==="cho"&&x.px)return "≈ "+px(x.px*1.08)+" (+8%)";   // bot 4h spot cũ: OCO chốt +8% đặt khi khớp   // bot 15m: TP = giá khớp ±1%, đặt lên sàn khi khớp
     const e=(paper[x.key]||{}).tp_est;    // bot 1h: TP ước tính = giá để RSI 1h chạm ngưỡng chốt
@@ -375,7 +377,7 @@ function render(){
   $("tabs").innerHTML=tabs.map(([k,l,n])=>`<button data-t="${k}" class="${TAB===k?"on":""}">${l}${n!=null?`<span class="n${k==="doi"&&n?" down":""}">${n}</span>`:""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(e=>e.onclick=()=>{TAB=e.dataset.t;PG=1;panel()});
   panel();
-  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. ${isTuan(b)&&tuanOm(b)?`Bot 4h spot chỉ MUA và ÔM: khớp xong đặt lệnh cắt lỗ (STOP_LOSS) 4×ATR ngày trên sàn, không chốt lời cố định; đầu mỗi tuần nếu tuần vừa đóng đang lời thì dời cắt lỗ lên đáy ${b.rules.trail_box_weeks} nến tuần gần nhất (huỷ + đặt lại trên sàn); bán khi box tuần đóng cam. Vị thế = số coin bot đã mua.`:isTuan(b)?"Bot 4h spot chỉ MUA: khớp xong đặt OCO trên sàn = chốt lời +8% + cắt lỗ 4×ATR ngày; bán sớm khi box tuần đóng cam, BTC xuống dưới flip tuần hoặc giữ đủ 14 ngày. Vị thế = số coin bot đã mua.":isM15(b)?"TP bot 15m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 1,5% từ lúc vào hoặc giữ đủ 12 giờ.":"TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), BTC chạy ngược ≥ 4% từ lúc vào hoặc giữ đủ 48 giờ; \"≈ giá\" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ)."} Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
+  $("foot").textContent=`Mọi số liệu lấy từ ${SAN(o.exchange)}: giá khớp, giá đóng, khối lượng do sàn trả về; vị thế / lệnh chờ / SL đọc thẳng từ sàn mỗi lượt quét. $ chưa trừ phí. Tính từ ${vn(o.start)||"lúc bật"}. ${isTuan(b)&&tuanOm(b)?`Bot 4h spot chỉ MUA và ÔM: khớp xong đặt lệnh cắt lỗ (STOP_LOSS) 4×ATR ngày trên sàn, không chốt lời cố định; đầu mỗi tuần nếu tuần vừa đóng đang lời thì dời cắt lỗ lên đáy ${b.rules.trail_box_weeks} nến tuần gần nhất (huỷ + đặt lại trên sàn); bán khi box tuần đóng cam. Vị thế = số coin bot đã mua.`:isTuan(b)?"Bot 4h spot chỉ MUA: khớp xong đặt OCO trên sàn = chốt lời +8% + cắt lỗ 4×ATR ngày; bán sớm khi box tuần đóng cam, BTC xuống dưới flip tuần hoặc giữ đủ 14 ngày. Vị thế = số coin bot đã mua.":isM15(b)?"TP bot 15m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 1,5% từ lúc vào hoặc giữ đủ 12 giờ.":isM5(b)?"TP bot 5m = lệnh limit +1% (SHORT −1%) đặt sẵn trên sàn khi khớp; còn đóng sớm khi BTC chạy ngược ≥ 0,75% từ lúc vào hoặc giữ đủ 4 giờ.":"TP bot 1h = tự đóng khi RSI 1h ≥ 65 (SHORT ≤ 35), BTC chạy ngược ≥ 4% từ lúc vào hoặc giữ đủ 48 giờ; \"≈ giá\" = giá mà nếu nến 1h tới đóng ở đó thì RSI chạm ngưỡng (tính lại mỗi giờ)."} Mỗi lệnh lưu tới 12 ảnh chart theo thời gian (lệnh đóng quá 30 ngày giữ 3 ảnh). Bấm vào lệnh để xem chart. Trang tự tải lại mỗi 5 phút · giờ Việt Nam.`;
 }
 function orderCard(x,C){
   const [k,st]=state(x,C), sl=C.slOf(x), now=C.nowPx(x), e=x.trang_thai==="giu"?x.gia_khop:x.px, m=C.rc.R[x.key];
